@@ -29,6 +29,25 @@ async def _fake_db_conn():
     yield object()
 
 
+@pytest.mark.asyncio
+async def test_decks_paused_before_connecting():
+    app = _make_app()
+    with patch("app.decks.router.get_db_conn") as db:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+            response = await ac.post("/decks", json={
+                "user_id": str(uuid.uuid4()), "editorial_text": "teste",
+            })
+    assert response.status_code == 503
+    db.assert_not_called()
+
+
+@pytest.fixture
+def enabled_generation(monkeypatch):
+    from app.decks import policy
+    monkeypatch.setattr(policy, "GENERATION_ENABLED", True)
+
+
+@pytest.mark.usefixtures("enabled_generation")
 class TestCreateDeckJob:
     @pytest.fixture
     def app(self):
@@ -405,6 +424,7 @@ class TestDownloadDeckPdf:
         assert resp.status_code == 422
 
 
+@pytest.mark.usefixtures("enabled_generation")
 class TestCreateDeckJobWithThemeId:
     """Theme Library (2026-08-24, Fatia A) — POST /decks aceita theme_id opcional."""
 

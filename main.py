@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.routers.report import router as report_router
 from app.routers.notebook_chat import router as notebook_chat_router
 from app.decks.router import router as decks_router
+from app.decks import policy as deck_policy
 from app.decks.poller import register_deck_poller
 from app.core.database import create_pool, close_pool
 from app.core.notebooklm_auth import bootstrap_master_token
@@ -23,7 +24,8 @@ async def lifespan(app: FastAPI):
     bootstrap_master_token()
     await create_pool()
     scheduler = create_scheduler()
-    register_deck_poller(scheduler)
+    if deck_policy.GENERATION_ENABLED:
+        register_deck_poller(scheduler)
     scheduler.start()
     yield
     scheduler.shutdown()

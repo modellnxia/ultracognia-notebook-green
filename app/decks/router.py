@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from app.core.database import get_db_conn
 from app.core.settings import settings
+from app.decks import policy as deck_policy
 from app.decks.models import Theme
 from app.decks.repository import DeckJobRepository
 from app.decks.storage import create_signed_url
@@ -207,6 +208,8 @@ def _to_status_response(job, steps) -> DeckJobStatusResponse:
 @router.post("", response_model=DeckJobStatusResponse, status_code=201)
 async def create_deck_job(req: CreateDeckJobRequest) -> DeckJobStatusResponse:
     """Cria o job e já enfileira as 4 etapas como 'pending'. Responde na hora — quem processa é o poller."""
+    if not deck_policy.GENERATION_ENABLED:
+        raise HTTPException(status_code=503, detail="Geração de apresentações suspensa.")
     async for conn in get_db_conn():
         repo = DeckJobRepository(conn)
         job = await repo.create_job(
